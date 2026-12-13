@@ -9,7 +9,7 @@ import time
 import types
 import warnings
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Any, NamedTuple, TypeVar
 
 import more_itertools
 
@@ -512,6 +512,11 @@ def assign_params(func, namespace):
     return functools.partial(func, **call_ns)
 
 
+class _ArgsAndKwargs(NamedTuple):
+    args: tuple[Any, ...]
+    kwargs: dict[str, Any]
+
+
 def save_method_args(method):
     """
     Wrap a method such that when it is called, the args and kwargs are
@@ -546,12 +551,11 @@ def save_method_args(method):
     >>> my_ob._saved_method.args
     ()
     """
-    args_and_kwargs = collections.namedtuple('args_and_kwargs', 'args kwargs')  # noqa: PYI024 # Internal; stubs used for typing
 
     @functools.wraps(method)
     def wrapper(self, /, *args, **kwargs):
         attr_name = '_saved_' + method.__name__
-        attr = args_and_kwargs(args, kwargs)
+        attr = _ArgsAndKwargs(args, kwargs)
         setattr(self, attr_name, attr)
         return method(self, *args, **kwargs)
 

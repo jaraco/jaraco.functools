@@ -4,10 +4,11 @@ import copy
 import functools
 import itertools
 import os
+import pickle
 import platform
 import random
 import time
-from typing import Literal, TypeVar
+from typing import Any, Literal, TypeVar
 from unittest import mock
 
 import pytest
@@ -18,6 +19,7 @@ from jaraco.functools import (
     method_cache,
     retry,
     retry_call,
+    save_method_args,
 )
 
 _T = TypeVar("_T")
@@ -252,3 +254,59 @@ class TestRetry:
         res = attempt(arg)
         assert res == 'Success'
         assert arg.touch.called
+
+
+class _SavedArgsTarget:
+    _saved___init__: Any
+    _saved_method: Any
+    _saved_other: Any
+
+    @save_method_args
+    def __init__(self, initial: int, *, label: str = 'default') -> None:
+        self.initial = initial
+        self.label = label
+
+    @save_method_args
+    def method(
+        self, *args: Any, **kwargs: Any
+    ) -> tuple[tuple[Any, ...], dict[str, Any]]:
+        return args, kwargs
+
+    @save_method_args
+    def other(self, value: int) -> int:
+        return value
+
+
+class TestSaveMethodArgs:
+    @pytest.mark.parametrize('protocol', range(pickle.HIGHEST_PROTOCOL + 1))
+    def test_pickle_roundtrip(self, protocol: int) -> None:
+        ob = _SavedArgsTarget(1, label='init')
+        ob.method('a', [1, 2], flag=True)
+        ob.other(42)
+
+        restored = pickle.loads(pickle.dumps(ob, protocol=protocol))
+
+        assert restored._saved___init__ == ((1,), {'label': 'init'})
+        assert restored._saved___init__.args == (1,)
+        assert restored._saved___init__.kwargs == {'label': 'init'}
+        assert restored._saved_method.args == ('a', [1, 2])
+        assert restored._saved_method.kwargs == {'flag': True}
+        assert restored._saved_other.args == (42,)
+        assert restored._saved_other.kwargs == {}
+        assert type(restored._saved_method) is type(ob._saved_method)
+
+    def test_shared_type_and_copy(self) -> None:
+        ob = _SavedArgsTarget(1)
+        items = [1, 2]
+        ob.method(items, extra={'k': 'v'})
+        ob.other(7)
+
+        assert type(ob._saved_method) is type(ob._saved_other)
+
+        shallow = copy.copy(ob)
+        assert shallow._saved_method == ob._saved_method
+
+        deep = copy.deepcopy(ob)
+        assert deep._saved_method == ob._saved_method
+        deep._saved_method.args[0].append(3)
+        assert ob._saved_method.args[0] == [1, 2]
