@@ -15,6 +15,7 @@ from jaraco.classes import properties
 
 from jaraco.functools import (
     Throttler,
+    compose,
     method_cache,
     retry,
     retry_call,
@@ -252,3 +253,9 @@ class TestRetry:
         res = attempt(arg)
         assert res == 'Success'
         assert arg.touch.called
+
+
+class TestCompose:
+    def test_no_functions_is_identity(self) -> None:
+        sentinel = object()
+        assert compose()(sentinel) is sentinel

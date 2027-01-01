@@ -38,6 +38,8 @@ class _MethodCacheWrapper(Protocol[_R_co]):
 # `compose()` overloads below will cover most use cases.
 
 @overload
+def compose() -> Callable[[_T], _T]: ...
+@overload
 def compose(
     __func1: Callable[[_R], _T],
     __func2: Callable[_P, _R],

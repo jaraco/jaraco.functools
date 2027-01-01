@@ -38,11 +38,18 @@ def compose(*funcs):
     >>> f = compose(round_three, int.__truediv__)
     >>> [f(3*x, x+1) for x in range(1,10)]
     [1.5, 2.0, 2.25, 2.4, 2.5, 2.571, 2.625, 2.667, 2.7]
+
+    Composing no functions yields the identity function.
+
+    >>> compose()('value')
+    'value'
     """
 
     def compose_two(f1, f2):
         return lambda *args, **kwargs: f1(f2(*args, **kwargs))
 
+    if not funcs:
+        return identity
     return functools.reduce(compose_two, funcs)
 
 
